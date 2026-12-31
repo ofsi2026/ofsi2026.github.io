@@ -1,0 +1,45 @@
+name: Arrange website files
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/arrange.yml']
+permissions:
+  contents: write
+  pages: write
+jobs:
+  arrange:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Put every file in its folder
+        run: |
+          mkdir -p about about-us contact-us projects/assets rfp wall-2026 reports
+          to() { if [ -f "$1" ]; then mv -f "$1" "$2"; fi; }
+          if [ -f "index (6).html" ]; then
+            to "index.html" about/index.html
+            to "index (1).html" about-us/index.html
+            to "index (2).html" contact-us/index.html
+            to "index (3).html" projects/index.html
+            to "index (4).html" rfp/index.html
+            to "index (5).html" wall-2026/index.html
+            to "index (6).html" index.html
+            to logos.jpg wall-2026/logos.jpg
+            to preview.jpg wall-2026/preview.jpg
+          fi
+          for f in *.pdf; do to "$f" "reports/$f"; done
+          for f in *.html; do
+            case "$f" in index.html|404.html) ;; *) to "$f" "projects/$f" ;; esac
+          done
+          for f in *.jpg *.jpeg *.png *.webp *.svg *.css *.woff2; do to "$f" "projects/assets/$f"; done
+          ls
+      - name: Save
+        run: |
+          git config user.name "ofsi2026"
+          git config user.email "ofsi2026@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || git commit -m "Put website files in their folders"
+          git push
+      - name: Refresh the website
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/${{ github.repository }}/pages/builds" || true
